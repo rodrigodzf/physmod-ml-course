@@ -102,9 +102,13 @@ Even when the parameters were learnable, the **form of the model** was fixed.
 For a linear modal system:
 
 $$
-\dot{\tilde{\mathbf q}}
+\ddot{\mathbf q}
 =
-\mathbf A\tilde{\mathbf q}
+-2\boldsymbol\Gamma\dot{\mathbf q}
+-
+\boldsymbol\Omega^2\mathbf q
++
+\mathbf b f(t)
 $$
 
 . . .
@@ -117,6 +121,8 @@ $$
 -2\boldsymbol\Gamma\dot{\mathbf q}
 -
 \boldsymbol\Omega^2\mathbf q
++
+\mathbf b f(t)
 -
 \mathbf f_{\mathrm{nl}}(\mathbf q)
 $$
@@ -1588,69 +1594,78 @@ Cons:
 
 ## The Continuous Adjoint Idea
 
-Neural ODEs are often associated with the adjoint method.
-
-. . .
-
-Define the adjoint sensitivity:
+Suppose the loss $J=\ell(\mathbf h(T))$ scores the final state. If we nudge the state at an earlier time $t$, how does the final loss change? The **adjoint** measures that sensitivity.
 
 $$
 \boldsymbol\lambda(t)
 =
-\frac{\partial J}{\partial \mathbf h(t)}
+\nabla_{\mathbf h(t)}J
 $$
 
 . . .
 
-It evolves backward in time:
+Start at the end with $\boldsymbol\lambda(T)=\nabla_{\mathbf h(T)}\ell(\mathbf h(T))$. Carry that sensitivity back along the trajectory by solving
 
 $$
 \frac{d\boldsymbol\lambda}{dt}
 =
 -
-\boldsymbol\lambda^\top
-\frac{\partial \mathbf F_\theta}{\partial \mathbf h}
+\left(\frac{\partial \mathbf F_\theta}{\partial \mathbf h}\right)^\top
+\boldsymbol\lambda(t)
 $$
 
 . . .
 
-The gradient with respect to $\theta$ is accumulated during this backward solve.
+The backward solve also accumulates the gradient with respect to the model parameters $\theta$.
 
-. . .
+## Continuous and Discrete Adjoints {#adjoint-caveat}
 
-This can reduce memory, but introduces another numerical solve.
+If we made the string a little stiffer, how would its final displacement error change?
 
-## Adjoint Caveat
+| | Continuous adjoint | Discrete adjoint |
+|:--------------------|:-------------------------------------|:-------------------------------------|
+| **What do we differentiate?** | The string's equation of motion. | The Verlet updates that produced the samples. |
+| **How do we go backwards?** | Solve a second ODE to learn how a nudge at an earlier time $t$ would change the final loss. | Pass the final loss gradient back through the last Verlet update, then the one before it, using the chain rule. |
 
-The continuous adjoint differentiates the continuous problem.
+Both accumulate a gradient for stiffness. The gradients can agree when the backward scheme matches the forward steps.
 
-. . .
+::: {.notes}
+Both routes can give the same gradient at a fixed step size when the backward scheme and gradient accumulation match the forward discretisation. An independently chosen backward scheme can give a different gradient. The next slide shows how each sample contributes to the discrete adjoint.
 
-The program we run differentiates a **discretised** problem.
+For matched forward and adjoint integrators, see [Sanz-Serna, SIAM Review (2016)](https://doi.org/10.1137/151002769).
+:::
 
-. . .
+## Two-Step Verlet and Its Discrete Adjoint {#two-step-verlet-adjoint style="font-size: 0.92em;"}
 
-These are not always identical:
+**Forward** from $n=1$ to $N-1$, with $\mathbf R=(\mathbf I+\Delta t\,\boldsymbol\Gamma)^{-1}$
 
 $$
-\nabla
-\left(
-\text{discretise then optimise}
-\right)
-\neq
-\nabla
-\left(
-\text{optimise continuous system}
-\right)
+\boxed{\begin{aligned}
+\mathbf q^{n+1}
+&=\mathbf R\big[(2\mathbf I-\Delta t^2\boldsymbol\Omega^2)\mathbf q^n
+              -(\mathbf I-\Delta t\,\boldsymbol\Gamma)\mathbf q^{n-1}\\
+&\qquad\quad+\Delta t^2\big(\mathbf b f^n+\mathbf f_{\mathrm{nl},\theta}(\mathbf q^n)\big)\big]
+\end{aligned}}
 $$
 
-. . .
+**Backward** from $n=N-1$ to $1$, starting with $\boldsymbol\lambda^N=\mathbf g^N$ and $\boldsymbol\lambda^{N+1}=\mathbf 0$
 
-For audio and stiff oscillatory systems, the numerical details matter.
+$$
+\boxed{\begin{aligned}
+\boldsymbol\lambda^n
+&=\mathbf g^n+
+\big[2\mathbf I-\Delta t^2\boldsymbol\Omega^2
++\Delta t^2 D_{\mathbf q}\mathbf f_{\mathrm{nl},\theta}(\mathbf q^n)\big]^\top
+\mathbf R^\top\boldsymbol\lambda^{n+1}\\
+&\qquad-(\mathbf I-\Delta t\,\boldsymbol\Gamma)^\top\mathbf R^\top\boldsymbol\lambda^{n+2}
+\end{aligned}}
+$$
 
-. . .
+For $J=\sum_n\ell_n(\mathbf q^n)$, **$\mathbf g^n=\nabla_{\mathbf q^n}\ell_n(\mathbf q^n)$** is the gradient of sample $n$'s own loss. The adjoint $\boldsymbol\lambda^n$ also includes the effect on later losses.
 
-Use adjoints when they help, but do not treat them as magic.
+::: {.notes}
+Each displacement enters two forward updates. It is the current displacement when computing $\mathbf q^{n+1}$ and the previous displacement when computing $\mathbf q^{n+2}$. The backward update adds the sensitivities from those two paths to the local loss gradient. Evaluate the force Jacobian $D_{\mathbf q}\mathbf f_{\mathrm{nl},\theta}$ at the saved or recomputed forward displacement. The signed nonlinear acceleration here equals the negative of the notebook's restoring term.
+:::
 
 # Hybrid Physical-Neural Sound Models
 

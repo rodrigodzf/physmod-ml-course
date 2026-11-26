@@ -67,7 +67,6 @@ Welcome to the course. This first session sets the scene for the entire course b
 *Application and project deadlines are provisional. All times are local Berlin time.*
 
 - Course application deadline: 25.10.2026, 23:59
-- Project proposal deadline: 15.11.2026, 23:59
 - Project pitch: 17.12.2026
 - Final presentation: 11.02.2027
 - Code + paper submission: 31.03.2027, 23:59

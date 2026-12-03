@@ -113,6 +113,8 @@ $$
 (\mathbf x,t)\in \Omega\times[0,T]
 $$
 
+Here $\mathcal N$ denotes the differential operator.
+
 . . .
 
 For a neural approximation $w_\theta$, define the residual:
@@ -128,6 +130,10 @@ $$
 . . .
 
 If $\mathcal R_\theta=0$ everywhere, the network output satisfies the PDE.
+
+## Enforcing the ODE
+
+![](images/PINNAnimation.mp4){fig-align="center"}
 
 ## What Is Being Differentiated?
 
@@ -534,10 +540,6 @@ $$
 -
 f(t)
 $$
-
-## Enforcing the ODE
-
-![](images/PINNAnimation.mp4){fig-align="center"}
 
 ## Training Process
 
